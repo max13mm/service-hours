@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Service.Hours</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Sora:wght@600;800&display=swap');
+:root{--blue:#00274C;--blue2:#003a6b;--maize:#FFCB05;--bg:#001a33;--card:#08263f;--card2:#0c3052;--line:rgba(255,255,255,.07);--txt:#dce8f2;--mut:#7b9bb8;--danger:#ff6b6b}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:radial-gradient(1200px 600px at 80% -10%,#063256,var(--bg));color:var(--txt);font-family:'Space Grotesk',sans-serif;padding:32px;min-height:100vh}
+.wrap{max-width:1140px;margin:0 auto}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;flex-wrap:wrap;gap:14px}
+.head h1{font-family:'Sora',sans-serif;font-weight:800;font-size:26px;color:#fff;letter-spacing:-.01em}
+.head h1 span{color:var(--maize)}
+.head .right{display:flex;align-items:center;gap:12px}
+select,input,button{font-family:'Space Grotesk',sans-serif}
+.yearsel{background:var(--maize);color:var(--blue);border:none;padding:9px 14px;border-radius:100px;font-weight:700;font-size:13px;cursor:pointer;letter-spacing:.02em}
+.tabs{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+.tab{background:var(--card);border:1px solid var(--line);color:var(--mut);padding:10px 18px;border-radius:100px;cursor:pointer;font-size:14px;font-weight:500;transition:.2s}
+.tab:hover{color:var(--txt);border-color:rgba(255,203,5,.3)}
+.tab.active{background:var(--blue2);color:#fff;border-color:var(--maize)}
+.view{display:none;animation:fade .3s}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;position:relative;overflow:hidden}
+.card.kpi .label{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px}
+.card.kpi .big{font-family:'Sora',sans-serif;font-size:40px;font-weight:800;color:#fff;line-height:1}
+.card.kpi .big small{font-size:16px;color:var(--maize);font-weight:600}
+.card.kpi .delta{font-size:12px;color:var(--mut);margin-top:8px}
+.card.kpi::after{content:"";position:absolute;right:-20px;top:-20px;width:80px;height:80px;background:radial-gradient(circle,rgba(255,203,5,.18),transparent 70%)}
+.row2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;margin-bottom:16px}
+.panel h2{font-family:'Sora',sans-serif;font-size:15px;font-weight:600;color:#fff;margin-bottom:20px;display:flex;align-items:center;gap:8px}
+.dot{width:7px;height:7px;background:var(--maize);border-radius:50%}
+.barchart{display:flex;align-items:flex-end;gap:14px;height:200px;padding-top:10px}
+.bargroup{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}
+.bar{width:100%;max-width:46px;background:linear-gradient(180deg,#2f7bbd,var(--blue2));border-radius:7px 7px 0 0;position:relative;transition:.4s;min-height:4px}
+.bar .t{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;color:#fff}
+.bar.current{background:linear-gradient(180deg,var(--maize),#d9a800)}
+.bargroup .lbl{font-size:11px;color:var(--mut);text-align:center;line-height:1.2}
+.donutwrap{display:flex;align-items:center;gap:24px}
+.donut{width:150px;height:150px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;position:relative;transition:.4s}
+.donut::before{content:"";position:absolute;width:104px;height:104px;background:var(--card);border-radius:50%}
+.donut .c{position:relative;text-align:center}
+.donut .c .n{font-family:'Sora',sans-serif;font-size:30px;font-weight:800;color:#fff;line-height:1}
+.donut .c .s{font-size:11px;color:var(--mut)}
+.legend{flex:1}
+.leg-item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.leg-item .nm{display:flex;align-items:center;gap:9px;color:var(--txt)}
+.leg-item .sw{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.leg-item .hh{color:var(--maize);font-weight:700;font-family:'Sora',sans-serif}
+.empty-note{text-align:center;color:var(--mut);font-size:12px;margin-top:14px;font-style:italic}
+/* forms */
+.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field.full{grid-column:1/-1}
+.field label{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.1em}
+.field input,.field select,.field textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;color:var(--txt);font-size:14px;outline:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--maize)}
+.field textarea{resize:vertical;min-height:64px}
+.btn{background:var(--maize);color:var(--blue);border:none;padding:12px 20px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;transition:.2s}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+.btn.ghost:hover{border-color:var(--maize)}
+.btn.sm{padding:7px 12px;font-size:12px}
+.btn.danger{background:transparent;border:1px solid rgba(255,107,107,.4);color:var(--danger)}
+.modebar{display:flex;gap:8px;margin-bottom:18px}
+.modebtn{flex:1;background:var(--bg);border:1px solid var(--line);color:var(--mut);padding:10px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:500}
+.modebtn.active{background:var(--blue2);color:#fff;border-color:var(--maize)}
+.actions{display:flex;gap:10px;margin-top:16px;justify-content:flex-end}
+/* log table */
+.logrow{display:grid;grid-template-columns:90px 1fr 70px 30px;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.logrow .d{color:var(--mut);font-size:13px}
+.logrow .o{font-weight:500}
+.logrow .o .desc{display:block;color:var(--mut);font-size:12px;font-weight:400;margin-top:2px}
+.logrow .h{color:var(--maize);font-weight:700;font-family:'Sora',sans-serif;text-align:right}
+.logrow .x{color:var(--mut);cursor:pointer;text-align:center;font-size:16px}
+.logrow .x:hover{color:var(--danger)}
+/* org manager */
+.orgitem{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:13px 16px;margin-bottom:10px}
+.orgitem .l{display:flex;align-items:center;gap:11px}
+.orgitem .sw{width:12px;height:12px;border-radius:4px}
+.orgitem .meta{font-size:12px;color:var(--mut);margin-left:8px}
+.addorg{display:flex;gap:10px;margin-top:14px}
+.addorg input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 13px;color:var(--txt);font-size:14px;outline:none}
+.addorg input:focus{border-color:var(--maize)}
+/* year goals view */
+.yearrow{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.yearrow .yl{width:110px}
+.yearrow .yl .yn{font-family:'Sora';font-weight:600;color:#fff;font-size:15px}
+.yearrow .yl .yg{font-size:11px;color:var(--mut)}
+.yearrow .yt{flex:1;height:26px;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden;position:relative}
+.yearrow .yf{height:100%;background:linear-gradient(90deg,var(--blue2),var(--maize));transition:.4s}
+.yearrow .yp{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:700;color:#fff}
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--maize);color:var(--blue);padding:13px 22px;border-radius:100px;font-weight:700;font-size:14px;opacity:0;transition:.35s;z-index:50}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.hint{font-size:12px;color:var(--mut);margin-top:6px}
+@media(max-width:880px){.grid{grid-template-columns:repeat(2,1fr)}.row2{grid-template-columns:1fr}.donutwrap{flex-direction:column}.formgrid{grid-template-columns:1fr}body{padding:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>Service<span>.</span>Hours</h1>
+    <div class="right">
+      <span id="syncStatus" style="font-size:12px;color:var(--mut)"></span>
+      <select class="yearsel" id="yearSel" onchange="render()"></select>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-view="dash" onclick="switchView('dash')">Dashboard</div>
+    <div class="tab" data-view="add" onclick="switchView('add')">＋ Log Hours</div>
+    <div class="tab" data-view="goals" onclick="switchView('goals')">Year Goals</div>
+    <div class="tab" data-view="log" onclick="switchView('log')">All Entries</div>
+    <div class="tab" data-view="orgs" onclick="switchView('orgs')">Organizations</div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="view active" id="view-dash">
+    <div class="grid">
+      <div class="card kpi"><div class="label">Total Hours</div><div class="big"><span id="kTotal">0</span><small>hrs</small></div><div class="delta">all-time</div></div>
+      <div class="card kpi"><div class="label">This Year</div><div class="big"><span id="kYear">0</span><small>hrs</small></div><div class="delta" id="kGoalPct">0% to goal</div></div>
+      <div class="card kpi"><div class="label">Organizations</div><div class="big" id="kOrgs">0</div><div class="delta">active</div></div>
+      <div class="card kpi"><div class="label">Entries This Year</div><div class="big" id="kEntries">0</div><div class="delta">logged</div></div>
+    </div>
+    <div class="row2">
+      <div class="panel">
+        <h2><span class="dot"></span>Hours by School Year</h2>
+        <div class="barchart" id="barchart"></div>
+      </div>
+      <div class="panel">
+        <h2><span class="dot"></span>Hours by Organization <span style="color:var(--mut);font-weight:400;font-size:12px">· this year</span></h2>
+        <div class="donutwrap">
+          <div class="donut" id="donut"><div class="c"><div class="n" id="donutN">0</div><div class="s">total hrs</div></div></div>
+          <div class="legend" id="legend"></div>
+        </div>
+        <div class="empty-note" id="dashEmpty">No hours logged yet — tap "Log Hours" to get started.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD -->
+  <div class="view" id="view-add">
+    <div class="panel" style="max-width:640px;margin:0 auto">
+      <h2><span class="dot"></span>Log Volunteer Hours</h2>
+      <div class="modebar">
+        <div class="modebtn active" id="modeQuick" onclick="setMode('quick')">⚡ Quick</div>
+        <div class="modebtn" id="modeDetail" onclick="setMode('detail')">📝 Detailed</div>
+      </div>
+      <div class="formgrid">
+        <div class="field"><label>Date</label><input type="date" id="fDate" onchange="updateAddYearLabel()"></div>
+        <div class="field"><label>Hours</label><input type="number" id="fHours" min="0" step="0.25" placeholder="e.g. 3.5"></div>
+        <div class="field full"><label>Organization</label><select id="fOrg"></select></div>
+        <div class="field full" id="descField" style="display:none"><label>What did you do?</label><textarea id="fDesc" placeholder="Describe your volunteer work…"></textarea></div>
+      </div>
+      <div class="actions">
+        <button class="btn ghost" onclick="switchView('dash')">Cancel</button>
+        <button class="btn" onclick="addEntry()">Save Entry</button>
+      </div>
+      <div class="hint">This entry will be filed under: <b id="addYearLabel"></b> <span style="opacity:.7">(based on the date)</span></div>
+    </div>
+  </div>
+
+  <!-- GOALS -->
+  <div class="view" id="view-goals">
+    <div class="panel">
+      <h2><span class="dot"></span>Progress Toward Yearly Goals</h2>
+      <div id="goalsList"></div>
+      <div class="hint">Click a goal number to edit it inline, then press Enter or tap away to save. Each year defaults to 25 hours.</div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="view" id="view-log">
+    <div class="panel">
+      <h2><span class="dot"></span>All Entries <span style="color:var(--mut);font-weight:400;font-size:12px" id="logYearLabel"></span></h2>
+      <div id="logList"></div>
+      <div class="empty-note" id="logEmpty">No entries for this year yet.</div>
+    </div>
+  </div>
+
+  <!-- ORGS -->
+  <div class="view" id="view-orgs">
+    <div class="panel" style="max-width:640px;margin:0 auto">
+      <h2><span class="dot"></span>Manage Organizations</h2>
+      <div id="orgList"></div>
+      <div class="addorg">
+        <input type="text" id="newOrg" placeholder="Add a new organization…" onkeydown="if(event.key==='Enter')addOrg()">
+        <button class="btn" onclick="addOrg()">Add</button>
+      </div>
+      <div class="hint">Organizations you add here become selectable when logging hours. Removing one won't delete past entries.</div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script>
+// ---------- DATA (in-memory only for this prototype) ----------
+// ---------- CONFIG ----------
+// After deploying your Worker, paste its URL here (e.g. https://service-hours-api.YOURNAME.workers.dev)
+const API_BASE = window.SERVICE_HOURS_API || ""; // leave "" to run in local/offline mode
+const PIN = ""; // optional: set a 4-6 digit string to gate access; "" disables the gate
+
+// ---------- DATA ----------
+const PALETTE = ['#FFCB05','#2f7bbd','#5aa0d6','#88c0e8','#d9a800','#1d5a8a','#a9d2ee','#f0b400','#3d8fd1','#6bb0e0'];
+const DEFAULT_YEARS = [
+  {id:'25-26', label:'2025–26', note:'8th', goal:25},
+  {id:'26-27', label:'2026–27', note:'9th', goal:25},
+  {id:'27-28', label:'2027–28', note:'10th', goal:25},
+  {id:'28-29', label:'2028–29', note:'11th', goal:25},
+  {id:'29-30', label:'2029–30', note:'12th', goal:25},
+];
+let YEARS = JSON.parse(JSON.stringify(DEFAULT_YEARS));
+let orgs = ['FUMC Church','Harrison Elementary','Animal Welfare League'];
+let entries = []; // {id, year, date, org, hours, desc}
+let mode = 'quick';
+let curYear = '25-26';
+let saveTimer = null;
+
+// ---------- CLOUD SYNC ----------
+async function cloudLoad(){
+  if(!API_BASE) return false;
+  try{
+    const r = await fetch(API_BASE + '/data', {headers: pinHeaders()});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d = await r.json();
+    if(d && typeof d==='object'){
+      if(Array.isArray(d.orgs) && d.orgs.length) orgs = d.orgs;
+      if(Array.isArray(d.entries)) entries = d.entries;
+      if(Array.isArray(d.years) && d.years.length) YEARS = d.years;
+    }
+    return true;
+  }catch(e){ console.warn('Cloud load failed, running locally:', e); return false; }
+}
+function scheduleSave(){
+  if(!API_BASE) return; // local mode: nothing to sync
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(cloudSave, 600); // debounce rapid edits
+}
+async function cloudSave(){
+  if(!API_BASE) return;
+  try{
+    const r = await fetch(API_BASE + '/data', {
+      method:'PUT',
+      headers: Object.assign({'Content-Type':'application/json'}, pinHeaders()),
+      body: JSON.stringify({orgs, entries, years:YEARS})
+    });
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    syncDot(true);
+  }catch(e){ console.warn('Cloud save failed:', e); syncDot(false); }
+}
+function pinHeaders(){ return PIN ? {'X-Pin': PIN} : {}; }
+function syncDot(ok){
+  const el=$('syncStatus'); if(!el) return;
+  el.textContent = ok ? '☁ synced' : '⚠ offline';
+  el.style.color = ok ? 'var(--mut)' : 'var(--danger)';
+}
+
+const $ = id => document.getElementById(id);
+const orgColor = name => PALETTE[orgs.indexOf(name) % PALETTE.length] || '#888';
+const yearMeta = id => YEARS.find(y=>y.id===id);
+
+// Map a YYYY-MM-DD date to a school-year id (Aug 1 – Jul 31 boundary)
+function yearIdFromDate(dateStr){
+  const [y,m] = dateStr.split('-').map(Number);
+  // months 8-12 belong to year starting that calendar year; months 1-7 to the prior
+  const startYear = (m>=8) ? y : y-1;
+  const a = String(startYear).slice(2);
+  const b = String(startYear+1).slice(2);
+  return `${a}-${b}`;
+}
+
+// ---------- INIT ----------
+async function init(){
+  await cloudLoad();
+  const sel = $('yearSel');
+  sel.innerHTML = YEARS.map(y=>`<option value="${y.id}">SCHOOL YEAR ${y.label} (${y.note})</option>`).join('');
+  if(!YEARS.find(y=>y.id===curYear)) curYear = YEARS[0].id;
+  sel.value = curYear;
+  $('fDate').value = new Date().toISOString().slice(0,10);
+  if(API_BASE) syncDot(true);
+  render();
+}
+function switchView(v){
+  curYear = $('yearSel').value;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===v));
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  $('view-'+v).classList.add('active');
+  if(v==='add') refreshOrgSelect();
+  render();
+}
+function setMode(m){
+  mode=m;
+  $('modeQuick').classList.toggle('active',m==='quick');
+  $('modeDetail').classList.toggle('active',m==='detail');
+  $('descField').style.display = m==='detail'?'flex':'none';
+}
+function toast(msg){
+  const t=$('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._k); t._k=setTimeout(()=>t.classList.remove('show'),1900);
+}
+
+// ---------- ENTRIES ----------
+function refreshOrgSelect(){
+  $('fOrg').innerHTML = orgs.map(o=>`<option>${o}</option>`).join('');
+  updateAddYearLabel();
+}
+function updateAddYearLabel(){
+  const d=$('fDate').value;
+  const lbl=$('addYearLabel');
+  if(!d){lbl.textContent='—';return;}
+  const yid=yearIdFromDate(d);
+  const m=yearMeta(yid);
+  if(m){ lbl.textContent = m.label+' ('+m.note+' grade)'; lbl.style.color='var(--maize)'; }
+  else { lbl.textContent = 'outside your tracked years'; lbl.style.color='var(--danger)'; }
+}
+function addEntry(){
+  const date=$('fDate').value, hours=parseFloat($('fHours').value), org=$('fOrg').value;
+  const desc = mode==='detail' ? $('fDesc').value.trim() : '';
+  if(!date){toast('Pick a date');return;}
+  if(!hours||hours<=0){toast('Enter hours');return;}
+  if(!org){toast('Pick an organization');return;}
+  const yid = yearIdFromDate(date);
+  if(!yearMeta(yid)){toast('Date is outside your tracked school years');return;}
+  entries.push({id:Date.now(),year:yid,date,org,hours,desc});
+  scheduleSave();
+  $('fHours').value=''; $('fDesc').value='';
+  // jump the view to the year the entry landed in, so the user sees it
+  $('yearSel').value = yid;
+  curYear = yid;
+  const m=yearMeta(yid);
+  toast('✓ '+hours+' hrs → '+m.label+' ('+m.note+')');
+  switchView('dash');
+}
+function delEntry(id){
+  entries=entries.filter(e=>e.id!==id);
+  scheduleSave();
+  toast('Entry removed'); render();
+}
+
+// ---------- ORGS ----------
+function addOrg(){
+  const v=$('newOrg').value.trim();
+  if(!v){return;}
+  if(orgs.includes(v)){toast('Already exists');return;}
+  orgs.push(v); $('newOrg').value='';
+  scheduleSave();
+  toast('✓ Added '+v); render(); refreshOrgSelect();
+}
+function delOrg(name){
+  orgs=orgs.filter(o=>o!==name);
+  scheduleSave();
+  toast('Removed '+name); render(); refreshOrgSelect();
+}
+
+// ---------- GOALS ----------
+function editGoal(yid){
+  const y=yearMeta(yid);
+  const span=$('goalspan-'+yid);
+  if(!span) return;
+  span.outerHTML = `<input id="goalinput-${yid}" type="number" min="0" step="1" value="${y.goal}" style="width:64px;background:var(--bg);border:1px solid var(--maize);border-radius:6px;color:var(--txt);padding:2px 6px;font-family:inherit;font-size:12px" onblur="saveGoal('${yid}')" onkeydown="if(event.key==='Enter')this.blur()">`;
+  const inp=$('goalinput-'+yid);
+  inp.focus(); inp.select();
+}
+function saveGoal(yid){
+  const inp=$('goalinput-'+yid);
+  if(!inp) return;
+  const n=parseFloat(inp.value);
+  const y=yearMeta(yid);
+  if(!isNaN(n)&&n>=0){ y.goal=n; scheduleSave(); toast('Goal updated'); }
+  render();
+}
+
+// ---------- RENDER ----------
+function render(){
+  curYear=$('yearSel').value;
+  const yEntries = entries.filter(e=>e.year===curYear);
+  const yHours = yEntries.reduce((s,e)=>s+e.hours,0);
+  const total = entries.reduce((s,e)=>s+e.hours,0);
+  const goal = yearMeta(curYear).goal;
+
+  // KPIs
+  $('kTotal').textContent = round(total);
+  $('kYear').textContent = round(yHours);
+  $('kGoalPct').textContent = (goal? Math.round(yHours/goal*100):0)+'% to goal';
+  $('kOrgs').textContent = orgs.length;
+  $('kEntries').textContent = yEntries.length;
+
+  // Bar chart by year
+  const maxY = Math.max(25, ...YEARS.map(y=>entries.filter(e=>e.year===y.id).reduce((s,e)=>s+e.hours,0)));
+  $('barchart').innerHTML = YEARS.map(y=>{
+    const h=entries.filter(e=>e.year===y.id).reduce((s,e)=>s+e.hours,0);
+    const pct=Math.max(2,(h/maxY)*100);
+    return `<div class="bargroup"><div class="bar ${y.id===curYear?'current':''}" style="height:${pct}%"><span class="t">${round(h)}</span></div><div class="lbl">${y.label.slice(2)}<br>(${y.note})</div></div>`;
+  }).join('');
+
+  // Donut + legend by org (this year)
+  const byOrg = orgs.map(o=>({o,h:yEntries.filter(e=>e.org===o).reduce((s,e)=>s+e.hours,0)}));
+  $('donutN').textContent = round(yHours);
+  const donut=$('donut');
+  if(yHours>0){
+    let acc=0; const segs=byOrg.filter(x=>x.h>0).map(x=>{
+      const start=acc/yHours*100; acc+=x.h; const end=acc/yHours*100;
+      return `${orgColor(x.o)} ${start}% ${end}%`;
+    });
+    donut.style.background=`conic-gradient(${segs.join(',')})`;
+    $('dashEmpty').style.display='none';
+  } else {
+    donut.style.background='conic-gradient(rgba(255,255,255,.08) 0 100%)';
+    $('dashEmpty').style.display='block';
+  }
+  $('legend').innerHTML = byOrg.map(x=>`<div class="leg-item"><span class="nm"><span class="sw" style="background:${orgColor(x.o)}"></span>${x.o}</span><span class="hh">${round(x.h)}</span></div>`).join('');
+
+  // Goals view
+  $('goalsList').innerHTML = YEARS.map(y=>{
+    const h=entries.filter(e=>e.year===y.id).reduce((s,e)=>s+e.hours,0);
+    const pct=y.goal?Math.min(100,h/y.goal*100):0;
+    return `<div class="yearrow"><div class="yl"><div class="yn">${y.label}</div><div class="yg">${y.note} grade · <span id="goalspan-${y.id}" style="cursor:pointer;color:var(--maize);text-decoration:underline" onclick="editGoal('${y.id}')" title="Click to edit goal">goal ${y.goal}h ✎</span></div></div><div class="yt"><div class="yf" style="width:${pct}%"></div><span class="yp">${round(h)} / ${y.goal} h · ${Math.round(pct)}%</span></div></div>`;
+  }).join('');
+
+  // Log view
+  const m=yearMeta(curYear);
+  $('logYearLabel').textContent = '· '+m.label+' ('+m.note+' grade)';
+  const sorted=[...yEntries].sort((a,b)=>b.date.localeCompare(a.date));
+  $('logList').innerHTML = sorted.map(e=>`<div class="logrow"><span class="d">${fmtDate(e.date)}</span><span class="o">${e.org}${e.desc?`<span class="desc">${e.desc}</span>`:''}</span><span class="h">${round(e.hours)}h</span><span class="x" onclick="delEntry(${e.id})" title="Delete">✕</span></div>`).join('');
+  $('logEmpty').style.display = yEntries.length?'none':'block';
+
+  // Orgs view
+  $('orgList').innerHTML = orgs.map(o=>{
+    const oh=entries.filter(e=>e.org===o).reduce((s,e)=>s+e.hours,0);
+    const cnt=entries.filter(e=>e.org===o).length;
+    return `<div class="orgitem"><div class="l"><span class="sw" style="background:${orgColor(o)}"></span><span>${o}</span><span class="meta">${round(oh)}h · ${cnt} ${cnt===1?'entry':'entries'}</span></div><button class="btn danger sm" onclick="delOrg('${o.replace(/'/g,"\\'")}')">Remove</button></div>`;
+  }).join('');
+}
+function round(n){return Math.round(n*100)/100;}
+function fmtDate(d){const[y,m,da]=d.split('-');return `${m}/${da}/${y.slice(2)}`;}
+
+init();
+</script>
+</body>
+</html>

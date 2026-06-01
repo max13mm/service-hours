@@ -1,0 +1,15 @@
+name = "service-hours-api"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# KV namespace binding. After you create the namespace (dashboard or
+# `wrangler kv namespace create HOURS_KV`), paste the id below.
+[[kv_namespaces]]
+binding = "HOURS_KV"
+id = "PASTE_YOUR_KV_NAMESPACE_ID_HERE"
+
+# Optional PIN gate. To enable, run:
+#   wrangler secret put APP_PIN
+# or set APP_PIN as a plain var here (less secure):
+# [vars]
+# APP_PIN = "1234"
