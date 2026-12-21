@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Service.Hours</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2300274C'/><text x='16' y='22' text-anchor='middle' font-size='16' fill='%23FFCB05'>S</text></svg>">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Sora:wght@600;800&display=swap');
 :root{--blue:#00274C;--blue2:#003a6b;--maize:#FFCB05;--bg:#001a33;--card:#08263f;--card2:#0c3052;--line:rgba(255,255,255,.07);--txt:#dce8f2;--mut:#7b9bb8;--danger:#ff6b6b}
@@ -202,7 +203,7 @@ select,input,button{font-family:'Space Grotesk',sans-serif}
 // ---------- DATA (in-memory only for this prototype) ----------
 // ---------- CONFIG ----------
 // After deploying your Worker, paste its URL here (e.g. https://service-hours-api.YOURNAME.workers.dev)
-const API_BASE = window.SERVICE_HOURS_API || ""; // leave "" to run in local/offline mode
+const API_BASE = String(window.SERVICE_HOURS_API || "").replace(/\/+$/, ""); // leave "" to run in local/offline mode
 const PIN = ""; // optional: set a 4-6 digit string to gate access; "" disables the gate
 
 // ---------- DATA ----------
@@ -263,6 +264,9 @@ function syncDot(ok){
 const $ = id => document.getElementById(id);
 const orgColor = name => PALETTE[orgs.indexOf(name) % PALETTE.length] || '#888';
 const yearMeta = id => YEARS.find(y=>y.id===id);
+function esc(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
 
 // Map a YYYY-MM-DD date to a school-year id (Aug 1 – Jul 31 boundary)
 function yearIdFromDate(dateStr){
@@ -276,13 +280,13 @@ function yearIdFromDate(dateStr){
 
 // ---------- INIT ----------
 async function init(){
-  await cloudLoad();
+  const loaded = await cloudLoad();
   const sel = $('yearSel');
   sel.innerHTML = YEARS.map(y=>`<option value="${y.id}">SCHOOL YEAR ${y.label} (${y.note})</option>`).join('');
   if(!YEARS.find(y=>y.id===curYear)) curYear = YEARS[0].id;
   sel.value = curYear;
   $('fDate').value = new Date().toISOString().slice(0,10);
-  if(API_BASE) syncDot(true);
+  if(API_BASE) syncDot(loaded);
   render();
 }
 function switchView(v){
@@ -306,7 +310,7 @@ function toast(msg){
 
 // ---------- ENTRIES ----------
 function refreshOrgSelect(){
-  $('fOrg').innerHTML = orgs.map(o=>`<option>${o}</option>`).join('');
+  $('fOrg').innerHTML = orgs.map(o=>`<option>${esc(o)}</option>`).join('');
   updateAddYearLabel();
 }
 function updateAddYearLabel(){
@@ -413,7 +417,7 @@ function render(){
     donut.style.background='conic-gradient(rgba(255,255,255,.08) 0 100%)';
     $('dashEmpty').style.display='block';
   }
-  $('legend').innerHTML = byOrg.map(x=>`<div class="leg-item"><span class="nm"><span class="sw" style="background:${orgColor(x.o)}"></span>${x.o}</span><span class="hh">${round(x.h)}</span></div>`).join('');
+  $('legend').innerHTML = byOrg.map(x=>`<div class="leg-item"><span class="nm"><span class="sw" style="background:${orgColor(x.o)}"></span>${esc(x.o)}</span><span class="hh">${round(x.h)}</span></div>`).join('');
 
   // Goals view
   $('goalsList').innerHTML = YEARS.map(y=>{
@@ -426,14 +430,14 @@ function render(){
   const m=yearMeta(curYear);
   $('logYearLabel').textContent = '· '+m.label+' ('+m.note+' grade)';
   const sorted=[...yEntries].sort((a,b)=>b.date.localeCompare(a.date));
-  $('logList').innerHTML = sorted.map(e=>`<div class="logrow"><span class="d">${fmtDate(e.date)}</span><span class="o">${e.org}${e.desc?`<span class="desc">${e.desc}</span>`:''}</span><span class="h">${round(e.hours)}h</span><span class="x" onclick="delEntry(${e.id})" title="Delete">✕</span></div>`).join('');
+  $('logList').innerHTML = sorted.map(e=>`<div class="logrow"><span class="d">${fmtDate(e.date)}</span><span class="o">${esc(e.org)}${e.desc?`<span class="desc">${esc(e.desc)}</span>`:''}</span><span class="h">${round(e.hours)}h</span><span class="x" onclick="delEntry(${Number(e.id)})" title="Delete">✕</span></div>`).join('');
   $('logEmpty').style.display = yEntries.length?'none':'block';
 
   // Orgs view
   $('orgList').innerHTML = orgs.map(o=>{
     const oh=entries.filter(e=>e.org===o).reduce((s,e)=>s+e.hours,0);
     const cnt=entries.filter(e=>e.org===o).length;
-    return `<div class="orgitem"><div class="l"><span class="sw" style="background:${orgColor(o)}"></span><span>${o}</span><span class="meta">${round(oh)}h · ${cnt} ${cnt===1?'entry':'entries'}</span></div><button class="btn danger sm" onclick="delOrg('${o.replace(/'/g,"\\'")}')">Remove</button></div>`;
+    return `<div class="orgitem"><div class="l"><span class="sw" style="background:${orgColor(o)}"></span><span>${esc(o)}</span><span class="meta">${round(oh)}h · ${cnt} ${cnt===1?'entry':'entries'}</span></div><button class="btn danger sm" onclick="delOrg('${String(o).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">Remove</button></div>`;
   }).join('');
 }
 function round(n){return Math.round(n*100)/100;}
