@@ -1,0 +1,49 @@
+{
+  "orgs": [
+    "FUMC Church",
+    "Harrison Elementary",
+    "Animal Welfare League"
+  ],
+  "entries": [
+    {
+      "id": 1780276090249,
+      "year": "25-26",
+      "date": "2025-08-06",
+      "org": "FUMC Church",
+      "hours": 8,
+      "desc": "VBS"
+    }
+  ],
+  "years": [
+    {
+      "id": "25-26",
+      "label": "2025–26",
+      "note": "8th",
+      "goal": 25
+    },
+    {
+      "id": "26-27",
+      "label": "2026–27",
+      "note": "9th",
+      "goal": 25
+    },
+    {
+      "id": "27-28",
+      "label": "2027–28",
+      "note": "10th",
+      "goal": 25
+    },
+    {
+      "id": "28-29",
+      "label": "2028–29",
+      "note": "11th",
+      "goal": 25
+    },
+    {
+      "id": "29-30",
+      "label": "2029–30",
+      "note": "12th",
+      "goal": 25
+    }
+  ]
+}

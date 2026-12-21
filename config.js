@@ -1,2 +1,2 @@
-// Worker URL for the Service.Hours API. No trailing slash.
-window.SERVICE_HOURS_API = "https://service-hours-api.max13mm.workers.dev";
+// Same-origin Service.Hours API. Leave empty to call /data on this host.
+window.SERVICE_HOURS_API = "";

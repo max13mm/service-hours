@@ -107,16 +107,16 @@ select,input,button{font-family:'Space Grotesk',sans-serif}
     <h1>Service<span>.</span>Hours</h1>
     <div class="right">
       <span id="syncStatus" style="font-size:12px;color:var(--mut)"></span>
-      <select class="yearsel" id="yearSel" onchange="render()"></select>
+      <select class="yearsel" id="yearSel"></select>
     </div>
   </div>
 
   <div class="tabs">
-    <div class="tab active" data-view="dash" onclick="switchView('dash')">Dashboard</div>
-    <div class="tab" data-view="add" onclick="switchView('add')">＋ Log Hours</div>
-    <div class="tab" data-view="goals" onclick="switchView('goals')">Year Goals</div>
-    <div class="tab" data-view="log" onclick="switchView('log')">All Entries</div>
-    <div class="tab" data-view="orgs" onclick="switchView('orgs')">Organizations</div>
+    <div class="tab active" data-view="dash">Dashboard</div>
+    <div class="tab" data-view="add">＋ Log Hours</div>
+    <div class="tab" data-view="goals">Year Goals</div>
+    <div class="tab" data-view="log">All Entries</div>
+    <div class="tab" data-view="orgs">Organizations</div>
   </div>
 
   <!-- DASHBOARD -->
@@ -148,18 +148,18 @@ select,input,button{font-family:'Space Grotesk',sans-serif}
     <div class="panel" style="max-width:640px;margin:0 auto">
       <h2><span class="dot"></span>Log Volunteer Hours</h2>
       <div class="modebar">
-        <div class="modebtn active" id="modeQuick" onclick="setMode('quick')">⚡ Quick</div>
-        <div class="modebtn" id="modeDetail" onclick="setMode('detail')">📝 Detailed</div>
+        <div class="modebtn active" id="modeQuick">⚡ Quick</div>
+        <div class="modebtn" id="modeDetail">📝 Detailed</div>
       </div>
       <div class="formgrid">
-        <div class="field"><label>Date</label><input type="date" id="fDate" onchange="updateAddYearLabel()"></div>
+        <div class="field"><label>Date</label><input type="date" id="fDate"></div>
         <div class="field"><label>Hours</label><input type="number" id="fHours" min="0" step="0.25" placeholder="e.g. 3.5"></div>
         <div class="field full"><label>Organization</label><select id="fOrg"></select></div>
         <div class="field full" id="descField" style="display:none"><label>What did you do?</label><textarea id="fDesc" placeholder="Describe your volunteer work…"></textarea></div>
       </div>
       <div class="actions">
-        <button class="btn ghost" onclick="switchView('dash')">Cancel</button>
-        <button class="btn" onclick="addEntry()">Save Entry</button>
+        <button class="btn ghost" id="cancelAdd">Cancel</button>
+        <button class="btn" id="saveEntry">Save Entry</button>
       </div>
       <div class="hint">This entry will be filed under: <b id="addYearLabel"></b> <span style="opacity:.7">(based on the date)</span></div>
     </div>
@@ -189,8 +189,8 @@ select,input,button{font-family:'Space Grotesk',sans-serif}
       <h2><span class="dot"></span>Manage Organizations</h2>
       <div id="orgList"></div>
       <div class="addorg">
-        <input type="text" id="newOrg" placeholder="Add a new organization…" onkeydown="if(event.key==='Enter')addOrg()">
-        <button class="btn" onclick="addOrg()">Add</button>
+        <input type="text" id="newOrg" placeholder="Add a new organization…">
+        <button class="btn" id="addOrgBtn">Add</button>
       </div>
       <div class="hint">Organizations you add here become selectable when logging hours. Removing one won't delete past entries.</div>
     </div>
@@ -200,13 +200,7 @@ select,input,button{font-family:'Space Grotesk',sans-serif}
 
 <script src="config.js"></script>
 <script>
-// ---------- DATA (in-memory only for this prototype) ----------
-// ---------- CONFIG ----------
-// After deploying your Worker, paste its URL here (e.g. https://service-hours-api.YOURNAME.workers.dev)
-const API_BASE = String(window.SERVICE_HOURS_API || "").replace(/\/+$/, ""); // leave "" to run in local/offline mode
-const PIN = ""; // optional: set a 4-6 digit string to gate access; "" disables the gate
-
-// ---------- DATA ----------
+const DATA_URL = "/data";
 const PALETTE = ['#FFCB05','#2f7bbd','#5aa0d6','#88c0e8','#d9a800','#1d5a8a','#a9d2ee','#f0b400','#3d8fd1','#6bb0e0'];
 const DEFAULT_YEARS = [
   {id:'25-26', label:'2025–26', note:'8th', goal:25},
@@ -216,83 +210,112 @@ const DEFAULT_YEARS = [
   {id:'29-30', label:'2029–30', note:'12th', goal:25},
 ];
 let YEARS = JSON.parse(JSON.stringify(DEFAULT_YEARS));
-let orgs = ['FUMC Church','Harrison Elementary','Animal Welfare League'];
-let entries = []; // {id, year, date, org, hours, desc}
+let orgs = [];
+let entries = [];
 let mode = 'quick';
 let curYear = '25-26';
 let saveTimer = null;
 
-// ---------- CLOUD SYNC ----------
+const $ = id => document.getElementById(id);
+const orgColor = name => PALETTE[Math.max(0, orgs.indexOf(name)) % PALETTE.length] || '#888';
+const yearMeta = id => YEARS.find(y=>y.id===id);
+
+function el(tag, props, children){
+  const node = document.createElement(tag);
+  if(props){
+    for(const [k,v] of Object.entries(props)){
+      if(k === 'className') node.className = v;
+      else if(k === 'text') node.textContent = v;
+      else if(k === 'style' && v && typeof v === 'object') Object.assign(node.style, v);
+      else if(k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
+      else if(v !== undefined && v !== null) node.setAttribute(k, String(v));
+    }
+  }
+  for(const child of children || []){
+    if(child == null) continue;
+    node.append(child.nodeType ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
 async function cloudLoad(){
-  if(!API_BASE) return false;
   try{
-    const r = await fetch(API_BASE + '/data', {headers: pinHeaders()});
+    const r = await fetch(DATA_URL, {credentials:'same-origin'});
     if(!r.ok) throw new Error('HTTP '+r.status);
     const d = await r.json();
     if(d && typeof d==='object'){
-      if(Array.isArray(d.orgs) && d.orgs.length) orgs = d.orgs;
+      if(Array.isArray(d.orgs)) orgs = d.orgs.map(String);
       if(Array.isArray(d.entries)) entries = d.entries;
       if(Array.isArray(d.years) && d.years.length) YEARS = d.years;
     }
     return true;
-  }catch(e){ console.warn('Cloud load failed, running locally:', e); return false; }
+  }catch(e){ console.warn('Cloud load failed:', e); return false; }
 }
 function scheduleSave(){
-  if(!API_BASE) return; // local mode: nothing to sync
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(cloudSave, 600); // debounce rapid edits
+  saveTimer = setTimeout(cloudSave, 600);
 }
 async function cloudSave(){
-  if(!API_BASE) return;
   try{
-    const r = await fetch(API_BASE + '/data', {
+    const r = await fetch(DATA_URL, {
       method:'PUT',
-      headers: Object.assign({'Content-Type':'application/json'}, pinHeaders()),
+      credentials:'same-origin',
+      headers: {'Content-Type':'application/json'},
       body: JSON.stringify({orgs, entries, years:YEARS})
     });
     if(!r.ok) throw new Error('HTTP '+r.status);
     syncDot(true);
   }catch(e){ console.warn('Cloud save failed:', e); syncDot(false); }
 }
-function pinHeaders(){ return PIN ? {'X-Pin': PIN} : {}; }
 function syncDot(ok){
-  const el=$('syncStatus'); if(!el) return;
-  el.textContent = ok ? '☁ synced' : '⚠ offline';
-  el.style.color = ok ? 'var(--mut)' : 'var(--danger)';
+  const node=$('syncStatus'); if(!node) return;
+  node.textContent = ok ? '☁ synced' : '⚠ offline';
+  node.style.color = ok ? 'var(--mut)' : 'var(--danger)';
 }
 
-const $ = id => document.getElementById(id);
-const orgColor = name => PALETTE[orgs.indexOf(name) % PALETTE.length] || '#888';
-const yearMeta = id => YEARS.find(y=>y.id===id);
-function esc(s){
-  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-// Map a YYYY-MM-DD date to a school-year id (Aug 1 – Jul 31 boundary)
 function yearIdFromDate(dateStr){
-  const [y,m] = dateStr.split('-').map(Number);
-  // months 8-12 belong to year starting that calendar year; months 1-7 to the prior
+  const [y,m] = String(dateStr).split('-').map(Number);
   const startYear = (m>=8) ? y : y-1;
   const a = String(startYear).slice(2);
   const b = String(startYear+1).slice(2);
   return `${a}-${b}`;
 }
 
-// ---------- INIT ----------
-async function init(){
-  const loaded = await cloudLoad();
+function fillYearSelect(){
   const sel = $('yearSel');
-  sel.innerHTML = YEARS.map(y=>`<option value="${y.id}">SCHOOL YEAR ${y.label} (${y.note})</option>`).join('');
+  sel.replaceChildren();
+  for(const y of YEARS){
+    sel.append(el('option', {value: y.id, text: `SCHOOL YEAR ${y.label} (${y.note})`}));
+  }
+}
+
+async function init(){
+  bindUi();
+  const loaded = await cloudLoad();
+  fillYearSelect();
   if(!YEARS.find(y=>y.id===curYear)) curYear = YEARS[0].id;
-  sel.value = curYear;
+  $('yearSel').value = curYear;
   $('fDate').value = new Date().toISOString().slice(0,10);
-  if(API_BASE) syncDot(loaded);
+  syncDot(loaded);
   render();
+}
+function bindUi(){
+  document.querySelectorAll('.tab').forEach(tab=>{
+    tab.addEventListener('click', ()=>switchView(tab.dataset.view));
+  });
+  $('yearSel').addEventListener('change', render);
+  $('modeQuick').addEventListener('click', ()=>setMode('quick'));
+  $('modeDetail').addEventListener('click', ()=>setMode('detail'));
+  $('fDate').addEventListener('change', updateAddYearLabel);
+  $('cancelAdd').addEventListener('click', ()=>switchView('dash'));
+  $('saveEntry').addEventListener('click', addEntry);
+  $('addOrgBtn').addEventListener('click', addOrg);
+  $('newOrg').addEventListener('keydown', e=>{ if(e.key==='Enter') addOrg(); });
 }
 function switchView(v){
   curYear = $('yearSel').value;
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.view===v));
-  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(node=>node.classList.remove('active'));
   $('view-'+v).classList.add('active');
   if(v==='add') refreshOrgSelect();
   render();
@@ -308,9 +331,12 @@ function toast(msg){
   clearTimeout(t._k); t._k=setTimeout(()=>t.classList.remove('show'),1900);
 }
 
-// ---------- ENTRIES ----------
 function refreshOrgSelect(){
-  $('fOrg').innerHTML = orgs.map(o=>`<option>${esc(o)}</option>`).join('');
+  const sel = $('fOrg');
+  sel.replaceChildren();
+  for(const o of orgs){
+    sel.append(el('option', {value:o, text:o}));
+  }
   updateAddYearLabel();
 }
 function updateAddYearLabel(){
@@ -333,7 +359,6 @@ function addEntry(){
   entries.push({id:Date.now(),year:yid,date,org,hours,desc});
   scheduleSave();
   $('fHours').value=''; $('fDesc').value='';
-  // jump the view to the year the entry landed in, so the user sees it
   $('yearSel').value = yid;
   curYear = yid;
   const m=yearMeta(yid);
@@ -346,7 +371,6 @@ function delEntry(id){
   toast('Entry removed'); render();
 }
 
-// ---------- ORGS ----------
 function addOrg(){
   const v=$('newOrg').value.trim();
   if(!v){return;}
@@ -361,49 +385,65 @@ function delOrg(name){
   toast('Removed '+name); render(); refreshOrgSelect();
 }
 
-// ---------- GOALS ----------
 function editGoal(yid){
   const y=yearMeta(yid);
-  const span=$('goalspan-'+yid);
-  if(!span) return;
-  span.outerHTML = `<input id="goalinput-${yid}" type="number" min="0" step="1" value="${y.goal}" style="width:64px;background:var(--bg);border:1px solid var(--maize);border-radius:6px;color:var(--txt);padding:2px 6px;font-family:inherit;font-size:12px" onblur="saveGoal('${yid}')" onkeydown="if(event.key==='Enter')this.blur()">`;
-  const inp=$('goalinput-'+yid);
+  const span=$('goalspan-'+cssSafe(yid));
+  if(!span || !y) return;
+  const inp = el('input', {
+    id: 'goalinput-'+cssSafe(yid),
+    type: 'number',
+    min: '0',
+    step: '1',
+    value: String(y.goal)
+  });
+  inp.style.cssText = 'width:64px;background:var(--bg);border:1px solid var(--maize);border-radius:6px;color:var(--txt);padding:2px 6px;font-family:inherit;font-size:12px';
+  inp.addEventListener('blur', ()=>saveGoal(yid));
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter') inp.blur(); });
+  span.replaceWith(inp);
   inp.focus(); inp.select();
 }
 function saveGoal(yid){
-  const inp=$('goalinput-'+yid);
+  const inp=$('goalinput-'+cssSafe(yid));
   if(!inp) return;
   const n=parseFloat(inp.value);
   const y=yearMeta(yid);
-  if(!isNaN(n)&&n>=0){ y.goal=n; scheduleSave(); toast('Goal updated'); }
+  if(y && !isNaN(n)&&n>=0){ y.goal=n; scheduleSave(); toast('Goal updated'); }
   render();
 }
+function cssSafe(id){
+  return String(id).replace(/[^a-zA-Z0-9_-]/g, '');
+}
 
-// ---------- RENDER ----------
 function render(){
   curYear=$('yearSel').value;
+  const meta = yearMeta(curYear) || YEARS[0];
+  if(!meta) return;
   const yEntries = entries.filter(e=>e.year===curYear);
-  const yHours = yEntries.reduce((s,e)=>s+e.hours,0);
-  const total = entries.reduce((s,e)=>s+e.hours,0);
-  const goal = yearMeta(curYear).goal;
+  const yHours = yEntries.reduce((s,e)=>s+Number(e.hours||0),0);
+  const total = entries.reduce((s,e)=>s+Number(e.hours||0),0);
+  const goal = meta.goal;
 
-  // KPIs
   $('kTotal').textContent = round(total);
   $('kYear').textContent = round(yHours);
   $('kGoalPct').textContent = (goal? Math.round(yHours/goal*100):0)+'% to goal';
   $('kOrgs').textContent = orgs.length;
   $('kEntries').textContent = yEntries.length;
 
-  // Bar chart by year
-  const maxY = Math.max(25, ...YEARS.map(y=>entries.filter(e=>e.year===y.id).reduce((s,e)=>s+e.hours,0)));
-  $('barchart').innerHTML = YEARS.map(y=>{
-    const h=entries.filter(e=>e.year===y.id).reduce((s,e)=>s+e.hours,0);
+  const maxY = Math.max(25, ...YEARS.map(y=>entries.filter(e=>e.year===y.id).reduce((s,e)=>s+Number(e.hours||0),0)));
+  const chart = $('barchart');
+  chart.replaceChildren();
+  for(const y of YEARS){
+    const h=entries.filter(e=>e.year===y.id).reduce((s,e)=>s+Number(e.hours||0),0);
     const pct=Math.max(2,(h/maxY)*100);
-    return `<div class="bargroup"><div class="bar ${y.id===curYear?'current':''}" style="height:${pct}%"><span class="t">${round(h)}</span></div><div class="lbl">${y.label.slice(2)}<br>(${y.note})</div></div>`;
-  }).join('');
+    const bar = el('div', {className: 'bar'+(y.id===curYear?' current':'')});
+    bar.style.height = pct+'%';
+    bar.append(el('span', {className:'t', text: round(h)}));
+    const lbl = el('div', {className:'lbl'});
+    lbl.append(document.createTextNode(String(y.label).slice(2)), el('br'), document.createTextNode('('+y.note+')'));
+    chart.append(el('div', {className:'bargroup'}, [bar, lbl]));
+  }
 
-  // Donut + legend by org (this year)
-  const byOrg = orgs.map(o=>({o,h:yEntries.filter(e=>e.org===o).reduce((s,e)=>s+e.hours,0)}));
+  const byOrg = orgs.map(o=>({o,h:yEntries.filter(e=>e.org===o).reduce((s,e)=>s+Number(e.hours||0),0)}));
   $('donutN').textContent = round(yHours);
   const donut=$('donut');
   if(yHours>0){
@@ -417,31 +457,84 @@ function render(){
     donut.style.background='conic-gradient(rgba(255,255,255,.08) 0 100%)';
     $('dashEmpty').style.display='block';
   }
-  $('legend').innerHTML = byOrg.map(x=>`<div class="leg-item"><span class="nm"><span class="sw" style="background:${orgColor(x.o)}"></span>${esc(x.o)}</span><span class="hh">${round(x.h)}</span></div>`).join('');
+  const legend = $('legend');
+  legend.replaceChildren();
+  for(const x of byOrg){
+    const sw = el('span', {className:'sw'});
+    sw.style.background = orgColor(x.o);
+    legend.append(el('div', {className:'leg-item'}, [
+      el('span', {className:'nm'}, [sw, document.createTextNode(x.o)]),
+      el('span', {className:'hh', text: round(x.h)})
+    ]));
+  }
 
-  // Goals view
-  $('goalsList').innerHTML = YEARS.map(y=>{
-    const h=entries.filter(e=>e.year===y.id).reduce((s,e)=>s+e.hours,0);
+  const goals = $('goalsList');
+  goals.replaceChildren();
+  for(const y of YEARS){
+    const h=entries.filter(e=>e.year===y.id).reduce((s,e)=>s+Number(e.hours||0),0);
     const pct=y.goal?Math.min(100,h/y.goal*100):0;
-    return `<div class="yearrow"><div class="yl"><div class="yn">${y.label}</div><div class="yg">${y.note} grade · <span id="goalspan-${y.id}" style="cursor:pointer;color:var(--maize);text-decoration:underline" onclick="editGoal('${y.id}')" title="Click to edit goal">goal ${y.goal}h ✎</span></div></div><div class="yt"><div class="yf" style="width:${pct}%"></div><span class="yp">${round(h)} / ${y.goal} h · ${Math.round(pct)}%</span></div></div>`;
-  }).join('');
+    const edit = el('span', {
+      id: 'goalspan-'+cssSafe(y.id),
+      title: 'Click to edit goal',
+      text: 'goal '+y.goal+'h ✎'
+    });
+    edit.style.cssText = 'cursor:pointer;color:var(--maize);text-decoration:underline';
+    edit.addEventListener('click', ()=>editGoal(y.id));
+    const fill = el('div', {className:'yf'});
+    fill.style.width = pct+'%';
+    goals.append(el('div', {className:'yearrow'}, [
+      el('div', {className:'yl'}, [
+        el('div', {className:'yn', text: y.label}),
+        el('div', {className:'yg'}, [document.createTextNode(y.note+' grade · '), edit])
+      ]),
+      el('div', {className:'yt'}, [fill, el('span', {className:'yp', text: round(h)+' / '+y.goal+' h · '+Math.round(pct)+'%'})])
+    ]));
+  }
 
-  // Log view
-  const m=yearMeta(curYear);
-  $('logYearLabel').textContent = '· '+m.label+' ('+m.note+' grade)';
-  const sorted=[...yEntries].sort((a,b)=>b.date.localeCompare(a.date));
-  $('logList').innerHTML = sorted.map(e=>`<div class="logrow"><span class="d">${fmtDate(e.date)}</span><span class="o">${esc(e.org)}${e.desc?`<span class="desc">${esc(e.desc)}</span>`:''}</span><span class="h">${round(e.hours)}h</span><span class="x" onclick="delEntry(${Number(e.id)})" title="Delete">✕</span></div>`).join('');
+  $('logYearLabel').textContent = '· '+meta.label+' ('+meta.note+' grade)';
+  const sorted=[...yEntries].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const log = $('logList');
+  log.replaceChildren();
+  for(const e of sorted){
+    const orgWrap = el('span', {className:'o', text: e.org});
+    if(e.desc) orgWrap.append(el('span', {className:'desc', text: e.desc}));
+    const del = el('span', {className:'x', title:'Delete', text:'✕'});
+    del.addEventListener('click', ()=>delEntry(e.id));
+    log.append(el('div', {className:'logrow'}, [
+      el('span', {className:'d', text: fmtDate(e.date)}),
+      orgWrap,
+      el('span', {className:'h', text: round(e.hours)+'h'}),
+      del
+    ]));
+  }
   $('logEmpty').style.display = yEntries.length?'none':'block';
 
-  // Orgs view
-  $('orgList').innerHTML = orgs.map(o=>{
-    const oh=entries.filter(e=>e.org===o).reduce((s,e)=>s+e.hours,0);
+  const orgList = $('orgList');
+  orgList.replaceChildren();
+  for(const o of orgs){
+    const oh=entries.filter(e=>e.org===o).reduce((s,e)=>s+Number(e.hours||0),0);
     const cnt=entries.filter(e=>e.org===o).length;
-    return `<div class="orgitem"><div class="l"><span class="sw" style="background:${orgColor(o)}"></span><span>${esc(o)}</span><span class="meta">${round(oh)}h · ${cnt} ${cnt===1?'entry':'entries'}</span></div><button class="btn danger sm" onclick="delOrg('${String(o).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">Remove</button></div>`;
-  }).join('');
+    const sw = el('span', {className:'sw'});
+    sw.style.background = orgColor(o);
+    const remove = el('button', {className:'btn danger sm', type:'button', text:'Remove'});
+    remove.addEventListener('click', ()=>delOrg(o));
+    orgList.append(el('div', {className:'orgitem'}, [
+      el('div', {className:'l'}, [
+        sw,
+        el('span', {text:o}),
+        el('span', {className:'meta', text: round(oh)+'h · '+cnt+' '+(cnt===1?'entry':'entries')})
+      ]),
+      remove
+    ]));
+  }
 }
-function round(n){return Math.round(n*100)/100;}
-function fmtDate(d){const[y,m,da]=d.split('-');return `${m}/${da}/${y.slice(2)}`;}
+function round(n){return Math.round(Number(n||0)*100)/100;}
+function fmtDate(d){
+  const parts = String(d||'').split('-');
+  if(parts.length !== 3) return String(d||'');
+  const [y,m,da]=parts;
+  return `${m}/${da}/${String(y).slice(2)}`;
+}
 
 init();
 </script>
