@@ -2,8 +2,9 @@
 
 A volunteer-hours tracker for high school, in maize & blue. Logs hours by date,
 files them into the right school year automatically, and shows dashboards by
-year, by organization, and against a per-year goal. Data syncs to the cloud via
-a Cloudflare Worker + KV (same stack as the soda app).
+year, by organization, and against a per-year goal. The hosted app stores data
+in its own same-origin `/data` API. The Cloudflare Worker files remain in the
+repo as the previous backend.
 
 ## Files
 
